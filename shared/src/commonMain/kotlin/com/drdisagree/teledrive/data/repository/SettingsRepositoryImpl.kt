@@ -166,7 +166,10 @@ class SettingsRepositoryImpl(
                 ?: defaults.transferRetryCount,
             allowMeteredTransfers = this[PreferenceKeys.ALLOW_METERED_TRANSFERS]
                 ?: defaults.allowMeteredTransfers,
-            debugLogging = this[PreferenceKeys.DEBUG_LOGGING] ?: defaults.debugLogging
+            debugLogging = this[PreferenceKeys.DEBUG_LOGGING] ?: defaults.debugLogging,
+            backgroundSyncEnabled = this[PreferenceKeys.BACKGROUND_SYNC_ENABLED]
+                ?: defaults.backgroundSyncEnabled,
+            minimizeToTray = this[PreferenceKeys.MINIMIZE_TO_TRAY] ?: defaults.minimizeToTray
         )
     }
 
@@ -227,6 +230,8 @@ class SettingsRepositoryImpl(
         this[PreferenceKeys.TRANSFER_RETRY_COUNT] = prefs.transferRetryCount
         this[PreferenceKeys.ALLOW_METERED_TRANSFERS] = prefs.allowMeteredTransfers
         this[PreferenceKeys.DEBUG_LOGGING] = prefs.debugLogging
+        this[PreferenceKeys.BACKGROUND_SYNC_ENABLED] = prefs.backgroundSyncEnabled
+        this[PreferenceKeys.MINIMIZE_TO_TRAY] = prefs.minimizeToTray
     }
 
     private inline fun <reified T : Enum<T>> enumOrDefault(name: String?, default: T): T =

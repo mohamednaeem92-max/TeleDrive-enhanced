@@ -33,6 +33,21 @@ class WorkMaintenanceScheduler(
         )
     }
 
+    override fun scheduleBackgroundSync(enabled: Boolean) {
+        val manager = WorkManager.getInstance(context)
+        if (!enabled) {
+            manager.cancelUniqueWork(SyncWorker.UNIQUE_NAME)
+            return
+        }
+        manager.enqueueUniquePeriodicWork(
+            SyncWorker.UNIQUE_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+        )
+    }
+
     override fun scheduleAll(
         backupEnabled: Boolean,
         backupIntervalHours: Int,

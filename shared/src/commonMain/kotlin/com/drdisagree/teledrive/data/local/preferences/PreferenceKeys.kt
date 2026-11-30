@@ -71,4 +71,7 @@ object PreferenceKeys {
     val TRANSFER_RETRY_COUNT = intPreferencesKey("transfer_retry_count")
     val ALLOW_METERED_TRANSFERS = booleanPreferencesKey("allow_metered_transfers")
     val DEBUG_LOGGING = booleanPreferencesKey("debug_logging")
+
+    val BACKGROUND_SYNC_ENABLED = booleanPreferencesKey("background_sync_enabled")
+    val MINIMIZE_TO_TRAY = booleanPreferencesKey("minimize_to_tray")
 }

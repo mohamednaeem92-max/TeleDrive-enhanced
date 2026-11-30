@@ -32,7 +32,14 @@ android {
         }
     }
 
-    val ciKeystore = System.getenv("KEYSTORE_FILE")?.takeIf { it.isNotBlank() }
+    // A fork may have no signing secrets: the Build workflow then creates an empty file.
+    // Use the SDK debug key in that case instead of selecting a broken release signing config.
+    val ciKeystore = System.getenv("KEYSTORE_FILE")?.takeIf {
+        it.isNotBlank() && file(it).isFile && file(it).length() > 0L &&
+            !System.getenv("KEYSTORE_PASSWORD").isNullOrBlank() &&
+            !System.getenv("KEY_ALIAS").isNullOrBlank() &&
+            !System.getenv("KEY_PASSWORD").isNullOrBlank()
+    }
     signingConfigs {
         create("release") {
             if (ciKeystore != null) {

@@ -5,8 +5,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.WindowPlacement
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -16,6 +19,7 @@ import coil3.key.Keyer
 import coil3.request.Options
 import coil3.request.crossfade
 import com.drdisagree.teledrive.core.common.SafeLog
+import com.drdisagree.teledrive.core.telegram.TelegramSession
 import com.drdisagree.teledrive.core.files.AppStoragePaths
 import com.drdisagree.teledrive.core.files.PendingShare
 import com.drdisagree.teledrive.core.media.ThumbnailFetcherFactory
@@ -33,6 +37,8 @@ import com.drdisagree.teledrive.desktop.ui.LocalFullscreenController
 import com.drdisagree.teledrive.desktop.ui.ProvideDesktopPlatformActions
 import com.drdisagree.teledrive.desktop.window.WindowsTitleBar
 import com.drdisagree.teledrive.domain.model.AppTheme
+import com.drdisagree.teledrive.domain.model.UserPreferences
+import com.drdisagree.teledrive.domain.repository.SyncRepository
 import com.drdisagree.teledrive.core.logging.DebugLogController
 import com.drdisagree.teledrive.data.repository.FolderOwnershipRepair
 import com.drdisagree.teledrive.domain.repository.FileRepository
@@ -44,6 +50,7 @@ import com.drdisagree.teledrive.presentation.theme.systemDarkTheme
 import com.drdisagree.teledrive.resources.Res as SharedRes
 import com.drdisagree.teledrive.resources.app_name
 import java.awt.Dimension
+import java.awt.SystemTray
 import javax.swing.JOptionPane
 import kotlin.system.exitProcess
 import kotlinx.coroutines.CoroutineScope
@@ -52,6 +59,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.painterResource
@@ -83,8 +94,41 @@ fun main() {
         getKoin().get<PublishScheduler>().kick()
         runCatching { getKoin().get<TrashRepository>().repairTrashTree() }
     }
+    backgroundScope.launch {
+        // The foreground app also follows live updates. This scan catches edits missed while offline.
+        while (isActive) {
+            delay(15 * 60 * 1000L)
+            val prefs = getKoin().get<SettingsRepository>().preferences.first()
+            if (prefs.backgroundSyncEnabled && prefs.onboardingComplete && prefs.storageChatId != null) {
+                try {
+                    if (getKoin().get<TelegramSession>().ensureReady()) {
+                        getKoin().get<SyncRepository>().catchUpWithRemote()
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    SafeLog.w("DesktopSync", "Background sync failed")
+                }
+            }
+        }
+    }
     application {
         val windowState = rememberWindowState(width = 1200.dp, height = 800.dp)
+        val settingsRepository = remember { getKoin().get<SettingsRepository>() }
+        val preferences by settingsRepository.preferences.collectAsState(initial = UserPreferences())
+        var windowVisible by remember { mutableStateOf(true) }
+        val trayAvailable = remember { SystemTray.isSupported() }
+        if (trayAvailable && preferences.minimizeToTray) {
+            Tray(
+                icon = painterResource(Res.drawable.app_icon),
+                tooltip = "TeleDrive",
+                onAction = { windowVisible = true },
+                menu = {
+                    Item("Show TeleDrive", onClick = { windowVisible = true })
+                    Item("Quit", onClick = ::exitApplication)
+                }
+            )
+        }
         val fullscreenController = remember {
             FullscreenController(
                 isFullscreen = { windowState.placement == WindowPlacement.Fullscreen },
@@ -99,7 +143,11 @@ fun main() {
             )
         }
         Window(
-            onCloseRequest = ::exitApplication,
+            onCloseRequest = {
+                if (trayAvailable && preferences.minimizeToTray) windowVisible = false
+                else exitApplication()
+            },
+            visible = windowVisible,
             title = stringResource(SharedRes.string.app_name),
             icon = painterResource(Res.drawable.app_icon),
             state = windowState
@@ -116,7 +164,6 @@ fun main() {
                     .crossfade(true)
                     .build()
             }
-            val settingsRepository = remember { getKoin().get<SettingsRepository>() }
             val theme by remember {
                 settingsRepository.preferences.map { it.theme }.distinctUntilChanged()
             }.collectAsState(initial = AppTheme.SYSTEM)

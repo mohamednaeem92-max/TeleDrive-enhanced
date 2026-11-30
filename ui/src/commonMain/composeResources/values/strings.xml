@@ -990,4 +990,8 @@
         <item>Bahasa Indonesia</item>
         <item>Italiano</item>
     </string-array>
+    <string name="settings_background_sync">Background sync</string>
+    <string name="settings_background_sync_summary">Catch up periodically. Android scheduling is approximate; desktop must be running.</string>
+    <string name="settings_minimize_to_tray">Close to system tray</string>
+    <string name="settings_minimize_to_tray_summary">Keep TeleDrive running after closing the window when a system tray is available.</string>
 </resources>
