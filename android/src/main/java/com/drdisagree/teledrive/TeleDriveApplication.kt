@@ -70,13 +70,14 @@ class TeleDriveApplication : Application(), SingletonImageLoader.Factory {
         proxyFailover.start(applicationScope)
         debugLogController.start(applicationScope, alwaysVerbose = BuildConfig.DEBUG)
         applicationScope.launch {
+            val prefs = settingsRepository.preferences.first()
+            maintenanceScheduler.scheduleBackgroundSync(prefs.backgroundSyncEnabled)
             transferRepository.recoverOrphanedTransfers()
             fileRepository.sweepImportOrphans()
             folderOwnershipRepair.runOnce()
             folderOwnershipRepair.refileStrayFiles()
             publishScheduler.kick()
             trashRepository.repairTrashTree()
-            val prefs = settingsRepository.preferences.first()
             maintenanceScheduler.scheduleAll(
                 backupEnabled = prefs.autoBackupEnabled && prefs.backupIntervalHours > 0,
                 backupIntervalHours = prefs.backupIntervalHours,

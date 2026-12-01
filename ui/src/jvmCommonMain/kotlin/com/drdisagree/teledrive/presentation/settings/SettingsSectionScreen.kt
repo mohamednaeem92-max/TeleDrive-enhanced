@@ -47,6 +47,10 @@ import com.drdisagree.teledrive.domain.model.AppLanguage
 import com.drdisagree.teledrive.resources.settings_delete_after_upload
 import com.drdisagree.teledrive.resources.settings_delete_after_upload_summary
 import com.drdisagree.teledrive.resources.Res
+import com.drdisagree.teledrive.resources.settings_background_sync
+import com.drdisagree.teledrive.resources.settings_background_sync_summary
+import com.drdisagree.teledrive.resources.settings_minimize_to_tray
+import com.drdisagree.teledrive.resources.settings_minimize_to_tray_summary
 import com.drdisagree.teledrive.resources.language_english
 import com.drdisagree.teledrive.resources.language_indonesian
 import com.drdisagree.teledrive.resources.language_italian
@@ -1158,7 +1162,24 @@ private fun AdvancedSection(
     onOpenProxy: () -> Unit
 ) {
     val prefs = state.preferences
+    val capabilities = LocalPlatformCapabilities.current
     SettingsGroup {
+        add {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_background_sync),
+                subtitle = stringResource(Res.string.settings_background_sync_summary),
+                checked = prefs.backgroundSyncEnabled,
+                onChange = { value -> viewModel.update { it.copy(backgroundSyncEnabled = value) } }
+            )
+        }
+        add(visible = capabilities.usesPointerSelection) {
+            SettingsSwitchRow(
+                title = stringResource(Res.string.settings_minimize_to_tray),
+                subtitle = stringResource(Res.string.settings_minimize_to_tray_summary),
+                checked = prefs.minimizeToTray,
+                onChange = { value -> viewModel.update { it.copy(minimizeToTray = value) } }
+            )
+        }
         add {
             SettingsClickRow(
                 title = stringResource(Res.string.settings_proxy),

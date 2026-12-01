@@ -153,6 +153,7 @@ class SettingsViewModel(
 
     private suspend fun rescheduleWork() {
         val prefs = settingsRepository.preferences.first()
+        maintenanceScheduler.scheduleBackgroundSync(prefs.backgroundSyncEnabled)
         maintenanceScheduler.scheduleAll(
             backupEnabled = prefs.autoBackupEnabled && prefs.backupIntervalHours > 0,
             backupIntervalHours = prefs.backupIntervalHours,

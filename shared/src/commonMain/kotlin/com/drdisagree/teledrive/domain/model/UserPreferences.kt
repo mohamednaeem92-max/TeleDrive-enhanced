@@ -58,6 +58,11 @@ data class UserPreferences(
     val allowMeteredTransfers: Boolean = true,
     val debugLogging: Boolean = false,
 
+    /** Android: periodic WorkManager sync while closed. Desktop: periodic catch-up while running. */
+    val backgroundSyncEnabled: Boolean = true,
+    /** Desktop only: hide to the system tray rather than quit when closing the window. */
+    val minimizeToTray: Boolean = false,
+
     val updateCheckEnabled: Boolean = true,
     val lastUpdateCheckAt: Long = 0L,
     val notifiedUpdateVersion: String = "",
