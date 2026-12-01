@@ -4,7 +4,7 @@ import com.drdisagree.teledrive.presentation.platform.PlatformCapabilities
 
 class DesktopPlatformCapabilities : PlatformCapabilities {
 
-    override val supportsAutoBackup: Boolean = false
+    override val supportsAutoBackup: Boolean = true
 
     override val requiresPermissions: Boolean = false
 

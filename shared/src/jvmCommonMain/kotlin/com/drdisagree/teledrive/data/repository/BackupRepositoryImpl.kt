@@ -31,6 +31,7 @@ import com.drdisagree.teledrive.domain.repository.ExclusionRepository
 import com.drdisagree.teledrive.domain.repository.FileRepository
 import com.drdisagree.teledrive.domain.repository.SettingsRepository
 import com.drdisagree.teledrive.domain.usecase.DecideBackupActionUseCase
+import com.drdisagree.teledrive.domain.usecase.EvaluateExclusionsUseCase
 import com.drdisagree.teledrive.domain.usecase.ExclusionCandidate
 import com.drdisagree.teledrive.domain.usecase.ExistingBackupRecord
 import java.io.File
@@ -60,6 +61,7 @@ class BackupRepositoryImpl(
 ) : BackupRepository {
 
     private val scanLock = Mutex()
+    private val evaluateExclusions = EvaluateExclusionsUseCase()
 
     override fun observeActiveSession(): Flow<BackupSession?> =
         backupDao.observeActiveSession().map { it?.toDomain() }
@@ -119,23 +121,38 @@ class BackupRepositoryImpl(
         val reasons = mutableMapOf<BackupDecision, Int>()
         val toBackup = mutableListOf<File>()
         for (candidate in candidates) {
+            val mime = MimeTypes.fromFileName(candidate.name)
+            val candidateInfo = ExclusionCandidate(
+                absolutePath = candidate.absolutePath,
+                sizeBytes = candidate.length(),
+                mimeType = mime,
+                isHidden = candidate.name.startsWith('.')
+            )
+            if (evaluateExclusions(candidateInfo, exclusions)) {
+                skipped++
+                reasons[BackupDecision.SKIP_EXCLUDED] =
+                    (reasons[BackupDecision.SKIP_EXCLUDED] ?: 0) + 1
+                continue
+            }
+            if (trigger != BackupTrigger.MANUAL &&
+                fileDao.byLocalPath(candidate.absolutePath, activeChatId)?.trashedAt != null
+            ) {
+                skipped++
+                reasons[BackupDecision.SKIP_EXCLUDED] =
+                    (reasons[BackupDecision.SKIP_EXCLUDED] ?: 0) + 1
+                continue
+            }
             if (backupDao.recordByPath(candidate.absolutePath, activeChatId) == null &&
                 (adoptLinkedUpload(candidate, activeChatId) ||
-                        reviveTrashedUpload(candidate, activeChatId) ||
+                        (trigger == BackupTrigger.MANUAL && reviveTrashedUpload(candidate, activeChatId)) ||
                         adoptUploadedCopy(candidate, activeChatId))
             ) {
                 skipped++
                 continue
             }
             val record = backupDao.recordByPath(candidate.absolutePath, activeChatId)
-            val mime = MimeTypes.fromFileName(candidate.name)
             val decision = decideBackupAction(
-                candidate = ExclusionCandidate(
-                    absolutePath = candidate.absolutePath,
-                    sizeBytes = candidate.length(),
-                    mimeType = mime,
-                    isHidden = candidate.name.startsWith('.')
-                ),
+                candidate = candidateInfo,
                 modifiedAt = candidate.lastModified(),
                 existingRecord = record?.let {
                     ExistingBackupRecord(
